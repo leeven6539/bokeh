@@ -26,60 +26,38 @@ You can provide the application code in several ways.
 Single module format
 ~~~~~~~~~~~~~~~~~~~~
 
-Consider the following complete example.
+Save the following example as ``myapp.py``. Use the dropdown to show one of two
+data series in the same plot.
 
 .. code-block:: python
 
     # myapp.py
 
-    from random import random
-
     from bokeh.layouts import column
-    from bokeh.models import Button
-    from bokeh.palettes import RdYlBu3
-    from bokeh.plotting import figure, curdoc
+    from bokeh.models import ColumnDataSource, Select
+    from bokeh.plotting import curdoc, figure
 
-    # create a plot and style its properties
-    p = figure(x_range=(0, 100), y_range=(0, 100), toolbar_location=None)
-    p.border_fill_color = 'black'
-    p.background_fill_color = 'black'
-    p.outline_line_color = None
-    p.grids.grid_line_color = None
+    x = [1, 2, 3, 4]
+    series = {"Linear": [1, 2, 3, 4], "Squared": [1, 4, 9, 16]}
+    source = ColumnDataSource(data=dict(x=x, y=series["Linear"]))
 
-    # add a text renderer to the plot (no data yet)
-    r = p.text(x=[], y=[], text=[], text_color=[], text_font_size="26px",
-               text_baseline="middle", text_align="center")
+    plot = figure(width=440, height=280, x_axis_label="x", y_axis_label="y",
+                  y_range=(0, 17))
+    plot.line("x", "y", source=source, line_width=2)
 
-    i = 0
+    select = Select(title="Data series", value="Linear", options=list(series))
 
-    ds = r.data_source
+    def update(attr, old, new):
+        source.data = dict(x=x, y=series[new])
 
-    # create a callback that adds a number in a random location
-    def callback():
-        global i
+    select.on_change("value", update)
+    curdoc().add_root(column(select, plot))
 
-        # BEST PRACTICE --- update .data in one step with a new dict
-        new_data = dict()
-        new_data['x'] = ds.data['x'] + [random()*70 + 15]
-        new_data['y'] = ds.data['y'] + [random()*70 + 15]
-        new_data['text_color'] = ds.data['text_color'] + [RdYlBu3[i%3]]
-        new_data['text'] = ds.data['text'] + [str(i)]
-        ds.data = new_data
+When you select a series in the browser, the Bokeh server calls ``update`` in
+Python. The callback replaces the data source's ``data`` dictionary, and Bokeh
+sends the updated data to the browser to redraw the line.
 
-        i = i + 1
-
-    # add a button widget and configure with the call back
-    button = Button(label="Press Me")
-    button.on_event('button_click', callback)
-
-    # put the button and plot in a layout and add to the document
-    curdoc().add_root(column(button, p))
-
-The code above doesn't specify any output or connection method. It is a simple
-script that creates and updates objects. The ``bokeh`` command line tool lets
-you specify output options after processing your data. You could, for example,
-run ``bokeh json myapp.py`` to get a JSON-serialized version of the app.
-However, to run the app on a Bokeh server, use the following command:
+Run the script on a Bokeh server so the Python callback can respond:
 
 .. code-block:: sh
 
@@ -91,6 +69,9 @@ address of the running application, which in this case is:
 .. code-block:: none
 
     http://localhost:5006/myapp
+
+.. image:: /_images/server_single_module_select.gif
+    :alt: Selecting Squared from the data-series dropdown changes the plot from a straight line to an upward curve.
 
 If you have only one application, the server root will redirect to it.
 Otherwise, you will see an index of all applications running on the server
